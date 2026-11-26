@@ -1,0 +1,11 @@
+build/
+images/
+tmp/
+reports/
+*.iso
+*.img
+*.qcow2
+*.log
+*.SHA256SUMS
+*.asc
+!overlay/usr/share/keyrings/*.asc

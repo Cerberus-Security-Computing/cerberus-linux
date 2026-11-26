@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs inside the installed system after packages are installed.
+set -eu
+printf 'Cerberus baseline applied: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /etc/cerberus-release
+chmod 0644 /etc/cerberus-release

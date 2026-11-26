@@ -1,0 +1,8 @@
+---
+# Re-enforce the Cerberus baseline on running servers.
+- name: Enforce the Cerberus baseline
+  hosts: cerberus
+  become: true
+  gather_facts: false
+  roles:
+    - hardening

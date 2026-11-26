@@ -1,0 +1,38 @@
+## Cerberus audit rules (CIS 6.x)
+## Tune event volume for your workload before production use.
+
+## Reset and set limits / failure mode / make immutable (reboot to change)
+-D
+-b 8192
+-f 1
+-e 2
+
+## Identity and authentication files
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/security/opasswd -p wa -k identity
+
+## Privilege escalation and sudo policy
+-w /etc/sudoers -p wa -k scope
+-w /etc/sudoers.d/ -p wa -k scope
+
+## Audit configuration itself
+-w /etc/audit/ -p wa -k audit_config
+-w /etc/audit/rules.d/ -p wa -k audit_config
+-w /etc/audit/auditd.conf -p wa -k audit_config
+
+## systemd configuration
+-w /etc/systemd/ -p wa -k systemd
+-w /etc/default/ -p wa -k systemd
+
+## Network configuration changes
+-w /etc/hosts -p wa -k network_config
+-w /etc/network/ -p wa -k network_config
+-w /etc/resolv.conf -p wa -k network_config
+
+## Administrative actions (64-bit and 32-bit)
+-a always,exit -F arch=b64 -S sethostname -S setdomainname -k system_locale
+-a always,exit -F arch=b64 -S init_module -S delete_module -k modules
+-a always,exit -F arch=b32 -S init_module -S delete_module -k modules

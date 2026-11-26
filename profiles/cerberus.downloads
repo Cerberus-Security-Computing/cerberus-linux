@@ -1,0 +1,2 @@
+# Packages copied to the ISO but not installed by default.
+# Use this for optional Cerberus tooling, e.g. a locally built agent .deb.

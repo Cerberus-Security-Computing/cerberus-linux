@@ -1,0 +1,2 @@
+# Replace with the Cerberus administrator's ed25519 public key before building.
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA REPLACE_WITH_YOUR_PUBLIC_KEY cerberus-admin

@@ -1,0 +1,8 @@
+Types: deb
+URIs: https://repo.example.invalid/debian
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/cerberus-archive-keyring.gpg.asc
+# Set to yes only after replacing the placeholder keyring with your real
+# public key. An invalid key will break apt update and unattended-upgrades.
+Enabled: no

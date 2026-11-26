@@ -1,0 +1,12 @@
+---
+cerberus_admin_user: cerberusadmin
+cerberus_packages:
+  - openssh-server
+  - sudo
+  - apparmor
+  - auditd
+  - unattended-upgrades
+  - needrestart
+  - nftables
+  - libpam-pwquality
+  - acl

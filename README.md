@@ -1,0 +1,166 @@
+# Cerberus — a security-first Debian derivative for server VMs
+
+> **Status: starter scaffold (v0.1).** Fill in the marked placeholders and test in a VM before deploying anywhere real. Nothing here is a turnkey "secure distro" — it is the build system, installer automation, and baseline configuration that let you *maintain* one. "Cerberus" is used consistently as the product name in the ISO label, hostname, repository, motd, and helper scripts.
+
+## What this is (and what it isn't)
+
+This project produces a **custom Debian installer ISO** that installs a minimal, hardened Debian server with:
+
+- an automated (preseeded) installation — no interactive questions,
+- your own branding, package repository, and configuration baked into the image,
+- CIS-aligned hardening applied at install time and re-enforceable later with Ansible,
+- automatic security updates from signed repositories,
+- auditd + OpenSCAP/lynis-based verification.
+
+It is **not** a fork of Debian in the sense of maintaining your own kernel, libc, and package toolchain. You inherit Debian's security team and point releases, which is exactly what you want for a security-focused server platform. Your value-add is the *baseline*: what gets installed, how it is configured, and how fast you can rebuild and redeploy.
+
+## Architecture
+
+```
+Official Debian trixie packages ──┐
+Your signed APT repo (reprepro) ──┼──> simple-cdd ──> installer ISO (.iso)
+Preseed + configuration overlay ──┘          │
+                                             └──> (optional) Packer ──> qcow2 / VMDK / cloud image
+                                                        │
+                                             Ansible baseline (running VMs)
+                                                        │
+                                             OpenSCAP + lynis + auditd ──> compliance reports
+```
+
+The build host only needs Debian, `simple-cdd` (which drives `debian-cd`), `reprepro`, and a GPG key.
+
+## Prerequisites
+
+On a Debian 13 build host (a privileged container works):
+
+```sh
+make deps
+```
+
+That installs `simple-cdd`, `debian-cd`, `xorriso`, `reprepro`, `qemu-utils`, `ansible-core`, `git`, `gnupg`, and `ca-certificates`. Budget roughly 15–25 GB of free disk space and a working internet connection — `simple-cdd` downloads a partial Debian mirror on first build.
+
+You also need:
+
+1. A GPG signing key for your repository and release artifacts.
+2. An SSH **public** key for the admin account (password SSH login is disabled).
+3. A hostname/domain for your own APT repository (placeholder: `repo.example.invalid`).
+
+## Quick start
+
+1. Set your values:
+   - `profiles/cerberus.preseed` — replace `CHANGE_ME` password hash and hostname/domain.
+   - `overlay/etc/cerberus/authorized_keys` — replace the placeholder SSH public key.
+   - `overlay/etc/apt/sources.list.d/cerberus.sources` — set your repo URL and key path, replace the placeholder keyring in `overlay/usr/share/keyrings/`, then change `Enabled: no` to `yes`. Leaving it disabled until the key is real avoids breaking `apt update` on first boot.
+   - `simple-cdd.conf` — set `DISKINFO` / product name.
+2. Build: `make iso`
+3. Test in QEMU (see below) before touching a real hypervisor.
+4. Boot the VM, log in with the admin user over SSH using your key, and run the checks in "Verification".
+5. Sign and publish: `make release ISO=images/cerberus-1.0_amd64.iso`
+
+Generate the hashed password with:
+
+```sh
+mkpasswd -m sha-512        # from the 'whois' package
+# or: openssl passwd -6
+```
+
+Test the ISO in QEMU (add `--serial-console` to the build command if you want `-nographic`):
+
+```sh
+qemu-img create -f qcow2 build/test.qcow2 20G
+qemu-system-x86_64 -m 2048 -smp 2 \
+  -cdrom images/cerberus-1.0_amd64.iso \
+  -drive file=build/test.qcow2,format=qcow2 \
+  -netdev user,id=n0,hostfwd=tcp::2222-:22 -device virtio-net-pci,netdev=n0 \
+  -display gtk
+ssh -p 2222 secadmin@localhost
+```
+
+## Phase 1 — the installer ISO (`simple-cdd`)
+
+`simple-cdd` is the right tool here: it builds a real Debian installer image with your preseed baked in, adds extra packages from your own repo, and handles both BIOS and UEFI boot. Key files:
+
+| File | Purpose |
+| --- | --- |
+| `simple-cdd.conf` | Mirror URLs, profile selection, boot timeout, ISO label, overlay injection |
+| `profiles/cerberus.preseed` | All d-i answers: locale, network, disk, users, packages, `late_command` |
+| `profiles/cerberus.packages` | Extra packages installed at install time |
+| `profiles/cerberus.downloads` | Custom packages copied to the ISO but not necessarily installed |
+| `profiles/cerberus.postinst` | Small hook that runs inside the installed system |
+| `overlay/` | Configuration files copied into the target by `late_command` |
+
+`all_extras="overlay"` copies `overlay/` to `/simple-cdd/overlay` on the CD. The preseed's `late_command` copies that tree into `/target` and runs `cerberus-firstboot`.
+
+### Disk layout
+
+The default profile uses **unencrypted LVM** with the `server` recipe (separate `/var` and `/srv`), because an encrypted root with a passphrase prevents unattended VM boots. If you need full-disk encryption, switch `partman-auto/method` to `crypto` and add the `partman-crypto/passphrase` entries in the preseed — but then plan for remote unlocking (e.g. `dropbear-initramfs`) or accept console intervention after every reboot. A pragmatic middle ground is hypervisor-level encryption at rest plus encrypted swap inside the guest.
+
+## Phase 2 — hardened defaults
+
+Applied by `overlay/` at install time and re-enforceable via `ansible/`:
+
+| Area | Setting | Rationale / CIS mapping |
+| --- | --- | --- |
+| SSH | No root login, no passwords, no forwarding, restricted KEX/MAC/host keys | CIS 5.x; removes the most common initial-access path |
+| Accounts | Non-root admin with `sudo`, 14-char password policy via `libpam-pwquality` | CIS 5.x |
+| Kernel | `rp_filter`, no redirects/source routing, `tcp_syncookies`, `ptrace_scope=1`, `dmesg_restrict`, protected symlinks/hardlinks | CIS 3.x network + 1.x kernel |
+| Modules | Blacklist FireWire/Thunderbolt/USB storage; disable rare protocols (`dccp`, `sctp`, `rds`, …) | CIS 3.x unused filesystems/modules |
+| MAC | AppArmor enabled via GRUB cmdline | CIS 1.x / mandatory access control |
+| Firewall | `nftables` installed; ship a default-deny input ruleset before production | CIS 3.x |
+| Services | tasksel disabled, recommends off, no GUI, no unnecessary daemons | Minimal attack surface |
+| Files | Tight permissions on audit and SSH config; setuid review is a documented step | CIS 6.x file permissions |
+| systemd | `NoNewPrivileges`, `ProtectSystem`, `PrivateTmp`, `LockPersonality` drop-in for sshd | Service-level isolation |
+
+Two caveats: disabling `install-recommends` can occasionally omit a dependency you expected, and aggressive SSH algorithm restrictions can lock out old clients. Test with the clients you actually use.
+
+## Phase 3 — update and patching story
+
+This is what makes a derived distro sustainable:
+
+- `overlay/etc/apt/apt.conf.d/99cerberus-security` enables `unattended-upgrades` for **security, updates, and your signed repo only**, with autoclean and 7-day retention. Automatic reboot is deliberately off — reboot on your own schedule after reviewing `needrestart`.
+- `overlay/etc/apt/sources.list.d/cerberus.sources` uses deb822 format and `Signed-By` so your repo cannot be substituted.
+- Put your own packages (agent, banner, policy, config packages) in `repo/` and publish with `reprepro`; sign the Release file with a dedicated, offline signing subkey.
+- Rebuild the ISO on every Debian point release and whenever your baseline changes. Treat images as **immutable artifacts** — patch running VMs via Ansible/apt, and replace them from a fresh image for major changes.
+- `make release` produces SHA256 checksums and detached GPG signatures for the ISO and the checksum file. Publish all three; verify them in your deployment automation.
+
+For reproducible builds, set `SOURCE_DATE_EPOCH` in CI and record tool versions in the image (`/etc/cerberus-release`).
+
+## Phase 4 — compliance and auditing
+
+- **auditd** rules in `overlay/etc/audit/rules.d/99-cerberus.rules` watch identity files, sudo policy, audit config, and systemd units, with a failure limit of 1 and immutable rules (`-e 2`).
+- **OpenSCAP**: SCAP Security Guide ships CIS Debian 13 profiles (`xccdf_org.ssgproject.content_profile_cis_level2_server`). `make verify HOST=...` runs a scan plus lynis against a running VM and writes reports you can archive as evidence. It installs the scanner packages temporarily and removes them afterwards; for production, use a dedicated audit runner.
+- **lynis** gives a quick secondary posture check.
+- `systemd-analyze security` scores individual units; use it when adding your own services.
+- Store scan results per image version next to the signed artifact so you can answer "was this VM compliant when it was built?"
+
+## Phase 5 — turning the ISO into VM images
+
+Once the installer is stable, add a second stage: Packer boots the ISO unattended, then exports `qcow2` for KVM/Proxmox, `vmdk` for vSphere, or a cloud-init image. Keep the ISO as the single source of truth; generate all image formats from it so hardening is identical everywhere. Add a cloud-init datasource so first-boot hostname/keys come from your orchestration layer rather than the image.
+
+## Verification checklist
+
+- [ ] Boot the ISO in QEMU with no interaction; confirm it reaches a login prompt.
+- [ ] SSH in with your key; confirm password auth and root login are refused.
+- [ ] `sysctl --system` shows no errors; `aa-status` reports AppArmor active.
+- [ ] `systemctl is-enabled auditd unattended-upgrades apt-daily-upgrade.timer`.
+- [ ] `journalctl -b` shows no hardening-related unit failures.
+- [ ] `make verify HOST=...` produces an OpenSCAP report; review remaining failures.
+- [ ] Confirm `apt-get update` succeeds against **your signed** repo.
+- [ ] Confirm `make release` signatures verify on a second machine.
+
+## Trade-offs and gotchas
+
+- Preseeding is **not a security boundary**: anyone who can modify the ISO can run arbitrary commands during install. Sign and verify ISOs.
+- A known d-i quirk (Debian bug 1141181) means some preseed values are ignored if the debconf question's owner is not what you assumed. When a value is ignored, run `debconf-get-selections --installer` inside the installer and fix the owner (`d-i` vs. package name).
+- Full-disk encryption protects data at rest but breaks unattended boots; decide deliberately.
+- `overlay/etc/sudo` group membership is granted in `cerberus-firstboot` — change the admin username consistently in the preseed, firstboot script, and Ansible defaults.
+- Replace `repo.example.invalid` and the placeholder key before building. Never commit private signing keys.
+- CIS Level 2 is a baseline, not a guarantee. Document every exception you make and why.
+
+## Next steps / roadmap
+
+- Packer template for qcow2/VMDK/OVA plus cloud-init.
+- SBOM generation (`syft`) and CVE scanning (`grype`/`trivy`) of each image in CI.
+- STIG/ANSSI profile alongside CIS for stricter environments.
+- Secure Boot with your own signing key and a signed kernel/UKI.
+- Reproducible ISO builds with `SOURCE_DATE_EPOCH` and published build provenance.

@@ -1,0 +1,23 @@
+// Cerberus automatic security updates.
+// Only official Debian security/updates and the signed Cerberus repo are allowed.
+APT::Get::AllowUnauthenticated "false";
+Acquire::AllowInsecureRepositories "false";
+Acquire::AllowDowngradeToInsecureRepositories "false";
+
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Download-Upgradeable-Packages "1";
+APT::Periodic::AutocleanInterval "7";
+APT::Periodic::Unattended-Upgrade "1";
+
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+    "${distro_id}:${distro_codename}-updates";
+    "Cerberus:${distro_codename}";
+};
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-New-Unused-Dependencies "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+// Reboots are coordinated by the operator after reviewing needrestart.
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Mail "security@example.invalid";
+Unattended-Upgrade::MailOnlyOnError "true";

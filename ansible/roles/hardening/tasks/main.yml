@@ -1,0 +1,103 @@
+---
+# overlay/ is the single source of truth for Cerberus configuration.
+- name: Ensure Cerberus baseline packages are installed
+  ansible.builtin.apt:
+    name: "{{ cerberus_packages }}"
+    state: present
+    update_cache: true
+
+- name: Install hardened sysctl settings
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/sysctl.d/99-cerberus.conf"
+    dest: /etc/sysctl.d/99-cerberus.conf
+    mode: "0644"
+  notify: Reload sysctl
+
+- name: Install hardened sshd configuration
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/ssh/sshd_config.d/99-cerberus.conf"
+    dest: /etc/ssh/sshd_config.d/99-cerberus.conf
+    mode: "0644"
+  notify: Restart sshd
+
+- name: Install sshd service hardening drop-in
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/systemd/system/sshd.service.d/10-cerberus-hardening.conf"
+    dest: /etc/systemd/system/sshd.service.d/10-cerberus-hardening.conf
+    mode: "0644"
+  notify: Restart sshd
+
+- name: Install kernel module blacklist
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/modprobe.d/99-cerberus-blacklist.conf"
+    dest: /etc/modprobe.d/99-cerberus-blacklist.conf
+    mode: "0644"
+
+- name: Install audit rules
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/audit/rules.d/99-cerberus.rules"
+    dest: /etc/audit/rules.d/99-cerberus.rules
+    mode: "0640"
+  notify: Restart auditd
+
+- name: Install password policy
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/security/pwquality.conf.d/99-cerberus.conf"
+    dest: /etc/security/pwquality.conf.d/99-cerberus.conf
+    mode: "0644"
+
+- name: Install unattended-upgrades policy
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/apt/apt.conf.d/99cerberus-security"
+    dest: /etc/apt/apt.conf.d/99cerberus-security
+    mode: "0644"
+
+- name: Install Cerberus repository definition
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/apt/sources.list.d/cerberus.sources"
+    dest: /etc/apt/sources.list.d/cerberus.sources
+    mode: "0644"
+
+- name: Install Cerberus repository public key
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/usr/share/keyrings/cerberus-archive-keyring.gpg.asc"
+    dest: /usr/share/keyrings/cerberus-archive-keyring.gpg.asc
+    mode: "0644"
+
+- name: Enable AppArmor in GRUB
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/default/grub.d/99-cerberus.cfg"
+    dest: /etc/default/grub.d/99-cerberus.cfg
+    mode: "0644"
+  notify: Refresh GRUB
+
+- name: Install default-deny nftables ruleset
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/nftables.conf"
+    dest: /etc/nftables.conf
+    mode: "0755"
+
+- name: Install administrator SSH key
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/cerberus/authorized_keys"
+    dest: "/home/{{ cerberus_admin_user }}/.ssh/authorized_keys"
+    owner: "{{ cerberus_admin_user }}"
+    group: "{{ cerberus_admin_user }}"
+    mode: "0600"
+
+- name: Ensure security services are enabled and running
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - auditd
+    - nftables
+
+- name: Ensure update timers are enabled
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - apt-daily-upgrade.timer

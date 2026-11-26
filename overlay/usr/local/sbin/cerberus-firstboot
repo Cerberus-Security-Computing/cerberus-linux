@@ -1,0 +1,59 @@
+#!/bin/sh
+# Cerberus firstboot baseline. Run by preseed late_command inside /target.
+# Uses only tools present in a freshly installed Debian base system.
+set -eu
+
+[ -e /var/lib/cerberus/provisioned ] && exit 0
+
+ADMIN="cerberusadmin"
+
+# Install the administrator's SSH key and grant sudo.
+if getent passwd "${ADMIN}" >/dev/null 2>&1; then
+  install -d -m 0700 -o "${ADMIN}" -g "${ADMIN}" "/home/${ADMIN}/.ssh"
+  install -m 0600 -o "${ADMIN}" -g "${ADMIN}" \
+    /etc/cerberus/authorized_keys "/home/${ADMIN}/.ssh/authorized_keys"
+  if getent group sudo >/dev/null 2>&1; then
+    usermod -aG sudo "${ADMIN}"
+  else
+    printf '%s ALL=(ALL:ALL) ALL\n' "${ADMIN}" > /etc/sudoers.d/cerberus-admin
+    chmod 0440 /etc/sudoers.d/cerberus-admin
+  fi
+fi
+
+# Root must never be usable for interactive login.
+passwd -l root >/dev/null 2>&1 || true
+
+# Tighten permissions on security-sensitive configuration.
+chmod 0750 /etc/audit /etc/audit/rules.d
+chmod 0640 /etc/audit/rules.d/*.rules 2>/dev/null || true
+chmod 0644 /etc/sysctl.d/99-cerberus.conf \
+           /etc/ssh/sshd_config.d/99-cerberus.conf \
+           /etc/modprobe.d/99-cerberus-blacklist.conf \
+           /etc/default/grub.d/99-cerberus.cfg \
+           /etc/apt/apt.conf.d/99cerberus-security
+
+# Apply kernel settings now as well as on subsequent boots.
+if command -v sysctl >/dev/null 2>&1; then
+  sysctl --system >/dev/null 2>&1 || true
+fi
+
+# Enable AppArmor through GRUB (update-grub works in the install chroot).
+if command -v update-grub >/dev/null 2>&1; then
+  update-grub >/dev/null 2>&1 || true
+fi
+
+# Default-deny firewall for inbound traffic.
+if command -v nft >/dev/null 2>&1; then
+  chmod 0755 /etc/nftables.conf
+  systemctl enable nftables >/dev/null 2>&1 || true
+fi
+
+# Enable the update and audit machinery.
+systemctl enable auditd >/dev/null 2>&1 || true
+systemctl enable unattended-upgrades >/dev/null 2>&1 || true
+systemctl enable apt-daily-upgrade.timer >/dev/null 2>&1 || true
+systemctl enable needrestart-reboot-required.timer >/dev/null 2>&1 || true
+
+install -d -m 0750 /var/lib/cerberus
+date -u +%Y-%m-%dT%H:%M:%SZ > /var/lib/cerberus/provisioned
+printf 'Cerberus baseline applied at %s\n' "$(cat /var/lib/cerberus/provisioned)"
