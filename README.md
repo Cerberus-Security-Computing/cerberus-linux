@@ -55,7 +55,7 @@ You also need:
 2. Build: `make iso`
 3. Test in QEMU (see below) before touching a real hypervisor.
 4. Boot the VM, log in with the admin user over SSH using your key, and run the checks in "Verification".
-5. Sign and publish: `make release ISO=images/cerberus-1.0_amd64.iso`
+5. Sign and publish: `make release ISO="$(ls images/*.iso | head -n1)"` (simple-cdd names the file itself, e.g. `debian-13.8-amd64-CD-1.iso`).
 
 Generate the hashed password with:
 
@@ -69,7 +69,7 @@ Test the ISO in QEMU (add `--serial-console` to the build command if you want `-
 ```sh
 qemu-img create -f qcow2 build/test.qcow2 20G
 qemu-system-x86_64 -m 2048 -smp 2 \
-  -cdrom images/cerberus-1.0_amd64.iso \
+  -cdrom "$(ls images/*.iso | head -n1)" \
   -drive file=build/test.qcow2,format=qcow2 \
   -netdev user,id=n0,hostfwd=tcp::2222-:22 -device virtio-net-pci,netdev=n0 \
   -display gtk
