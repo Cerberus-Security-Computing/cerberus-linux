@@ -10,3 +10,4 @@ cerberus_packages:
   - nftables
   - libpam-pwquality
   - acl
+  - zstd

@@ -51,11 +51,12 @@ You also need:
    - `profiles/cerberus.preseed` — replace `CHANGE_ME` password hash and hostname/domain.
    - `overlay/etc/cerberus/authorized_keys` — replace the placeholder SSH public key.
    - `overlay/etc/apt/sources.list.d/cerberus.sources` — set your repo URL and key path, replace the placeholder keyring in `overlay/usr/share/keyrings/`, then change `Enabled: no` to `yes`. Leaving it disabled until the key is real avoids breaking `apt update` on first boot.
-   - `simple-cdd.conf` — set `DISKINFO` / product name.
+   - `simple-cdd.conf` — set `DISKINFO_DISTRO` / product name.
 2. Build: `make iso`
 3. Test in QEMU (see below) before touching a real hypervisor.
-4. Boot the VM, log in with the admin user over SSH using your key, and run the checks in "Verification".
-5. Sign and publish: `make release ISO="$(ls images/*.iso | head -n1)"` (simple-cdd names the file itself, e.g. `debian-13.8-amd64-CD-1.iso`).
+4. At the installer's **Select profiles** menu, press Enter for the hardened server-only baseline, or select `cerberus-xfce` with Space to also install XFCE + Xorg + LightDM.
+5. Boot the VM, log in with `cerberusadmin` (console password you set, or SSH key), and run the checks in "Verification".
+6. Sign and publish: `make release ISO="$(ls images/*.iso | head -n1)"` (the build renames it to `images/cerberus-1.0-amd64.iso`).
 
 Generate the hashed password with:
 
@@ -73,7 +74,7 @@ qemu-system-x86_64 -m 2048 -smp 2 \
   -drive file=build/test.qcow2,format=qcow2 \
   -netdev user,id=n0,hostfwd=tcp::2222-:22 -device virtio-net-pci,netdev=n0 \
   -display gtk
-ssh -p 2222 secadmin@localhost
+ssh -p 2222 cerberusadmin@localhost
 ```
 
 ## Phase 1 — the installer ISO (`simple-cdd`)
@@ -107,11 +108,20 @@ Applied by `overlay/` at install time and re-enforceable via `ansible/`:
 | Modules | Blacklist FireWire/Thunderbolt/USB storage; disable rare protocols (`dccp`, `sctp`, `rds`, …) | CIS 3.x unused filesystems/modules |
 | MAC | AppArmor enabled via GRUB cmdline | CIS 1.x / mandatory access control |
 | Firewall | `nftables` installed; ship a default-deny input ruleset before production | CIS 3.x |
-| Services | tasksel disabled, recommends off, no GUI, no unnecessary daemons | Minimal attack surface |
+| Services | tasksel disabled, recommends off; XFCE only if you select the optional profile | Minimal attack surface by default; GUI is opt-in |
 | Files | Tight permissions on audit and SSH config; setuid review is a documented step | CIS 6.x file permissions |
 | systemd | `NoNewPrivileges`, `ProtectSystem`, `PrivateTmp`, `LockPersonality` drop-in for sshd | Service-level isolation |
 
 Two caveats: disabling `install-recommends` can occasionally omit a dependency you expected, and aggressive SSH algorithm restrictions can lock out old clients. Test with the clients you actually use.
+
+### Optional XFCE desktop
+
+XFCE is **not** installed by default. `simple-cdd.conf` deliberately leaves `auto_profiles` unset so the installer shows a **Select profiles** menu; `default_profiles="cerberus"` pre-selects the server baseline, so pressing Enter gives you a headless server. Select `cerberus-xfce` with Space to add `xfce4`, `xfce4-terminal`, `xorg`, `lightdm`, and `lightdm-gtk-greeter`.
+
+- `profiles/cerberus-xfce.packages` holds the desktop package list; those packages are included on the ISO but only installed if that profile is selected.
+- `overlay/etc/systemd/system/lightdm.service.d/10-cerberus-hardening.conf` adds `NoNewPrivileges`, `ProtectHome`, `PrivateTmp`, `RestrictNamespaces`, `LockPersonality`, and `SystemCallArchitectures`.
+- `cerberus-firstboot` enables LightDM only when it is actually installed. No autologin is configured.
+- A GUI adds Xorg, D-Bus/polkit, and a much larger package set. Use it only on VMs that need it, and keep the browser/other network-facing desktop apps off hardened servers.
 
 ## Phase 3 — update and patching story
 
@@ -141,6 +151,7 @@ Once the installer is stable, add a second stage: Packer boots the ISO unattende
 
 - [ ] Boot the ISO in QEMU with no interaction; confirm it reaches a login prompt.
 - [ ] SSH in with your key; confirm password auth and root login are refused.
+- [ ] If you selected `cerberus-xfce`, confirm LightDM starts and no autologin is enabled (`systemctl status lightdm`, `/etc/lightdm/lightdm.conf`).
 - [ ] `sysctl --system` shows no errors; `aa-status` reports AppArmor active.
 - [ ] `systemctl is-enabled auditd unattended-upgrades apt-daily-upgrade.timer`.
 - [ ] `journalctl -b` shows no hardening-related unit failures.
@@ -151,6 +162,7 @@ Once the installer is stable, add a second stage: Packer boots the ISO unattende
 ## Trade-offs and gotchas
 
 - Preseeding is **not a security boundary**: anyone who can modify the ISO can run arbitrary commands during install. Sign and verify ISOs.
+- The optional XFCE profile intentionally trades attack surface for convenience. It is off by default; enabling it pulls in Xorg, D-Bus/polkit, audio and desktop libraries, all of which need patching.
 - A known d-i quirk (Debian bug 1141181) means some preseed values are ignored if the debconf question's owner is not what you assumed. When a value is ignored, run `debconf-get-selections --installer` inside the installer and fix the owner (`d-i` vs. package name).
 - `HTTP 404` for `installer-i386/.../SHA256SUMS`: Debian 13 dropped i386 installer images while `simple-cdd` still requests them for amd64 builds. `scripts/build-iso.sh` creates an empty local stub and `simple-cdd.conf` sets `ignore_missing_checksums="true"` to work around this. Warnings about unknown preseed questions on the build host are also expected (`--force-preseed`).
 - `which_deb: can't find binary file(s) for tasksel-data` / `task-desktop` during the `debian-cd` phase: `update_tasks` needs those packages in the local mirror even when tasksel is disabled. They are listed in `profiles/cerberus.downloads` (download-only, not installed).

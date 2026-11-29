@@ -1,0 +1,8 @@
+# Optional XFCE desktop profile.
+# Selected from the simple-cdd profile menu during installation.
+# Listed explicitly because base recommends are disabled.
+xfce4
+xfce4-terminal
+xorg
+lightdm
+lightdm-gtk-greeter

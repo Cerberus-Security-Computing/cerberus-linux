@@ -27,6 +27,13 @@
     mode: "0644"
   notify: Restart sshd
 
+- name: Install LightDM hardening drop-in (only used if XFCE was selected)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/etc/systemd/system/lightdm.service.d/10-cerberus-hardening.conf"
+    dest: /etc/systemd/system/lightdm.service.d/10-cerberus-hardening.conf
+    mode: "0644"
+  notify: Restart lightdm
+
 - name: Install kernel module blacklist
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../overlay/etc/modprobe.d/99-cerberus-blacklist.conf"

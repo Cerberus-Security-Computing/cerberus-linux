@@ -9,6 +9,12 @@
     name: auditd
     state: restarted
 
+- name: Restart lightdm
+  ansible.builtin.service:
+    name: lightdm
+    state: restarted
+  failed_when: false
+
 - name: Reload sysctl
   ansible.builtin.command: sysctl --system
   changed_when: false
