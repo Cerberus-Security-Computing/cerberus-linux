@@ -1,8 +1,22 @@
 # Optional XFCE desktop profile.
 # Selected from the simple-cdd profile menu during installation.
-# Listed explicitly because base recommends are disabled.
+# Listed explicitly because base recommends are disabled: several pieces that
+# a normal `xorg`/`xfce4` install pulls in via Recommends must be named here or
+# the greeter accepts the login, the X session starts with no usable driver or
+# no D-Bus/X helpers, and it immediately exits back to the login screen.
 xfce4
 xfce4-terminal
 xorg
 lightdm
 lightdm-gtk-greeter
+
+# Xorg video/input drivers are Recommends of xserver-xorg. Without at least
+# one video driver Xorg dies with "no screens found" in a VM.
+xserver-xorg-video-all
+xserver-xorg-input-all
+
+# Utilities used by the session and by first-login troubleshooting.
+xauth
+x11-utils
+x11-xserver-utils
+dbus-x11
