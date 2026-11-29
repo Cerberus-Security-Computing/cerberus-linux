@@ -6,6 +6,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
   simple-cdd \
   debian-cd \
   xorriso \
+  genisoimage \
   reprepro \
   qemu-utils \
   qemu-system-x86 \

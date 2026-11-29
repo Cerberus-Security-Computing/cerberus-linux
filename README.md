@@ -83,14 +83,14 @@ ssh -p 2222 cerberusadmin@localhost
 
 | File | Purpose |
 | --- | --- |
-| `simple-cdd.conf` | Mirror URLs, profile selection, boot timeout, ISO label, overlay injection |
+| `simple-cdd.conf` | Mirror URLs, profile selection, boot timeout, ISO label, overlay injection hook |
 | `profiles/cerberus.preseed` | All d-i answers: locale, network, disk, users, packages, `late_command` |
 | `profiles/cerberus.packages` | Extra packages installed at install time |
 | `profiles/cerberus.downloads` | Custom packages copied to the ISO but not necessarily installed |
 | `profiles/cerberus.postinst` | Small hook that runs inside the installed system |
 | `overlay/` | Configuration files copied into the target by `late_command` |
 
-`all_extras="overlay"` copies `overlay/` to `/simple-cdd/overlay` on the CD. The preseed's `late_command` copies that tree into `/target` and runs `cerberus-firstboot`.
+`simple-cdd`'s `all_extras` only copies individual files into a flat directory, so it cannot place a directory tree. `scripts/install-overlay-hook.sh` is registered as debian-cd's `DISC_START_HOOK` and copies `overlay/` to `/simple-cdd/overlay` on the media. The preseed's `late_command` copies that tree into `/target` and runs `cerberus-firstboot`. `scripts/build-iso.sh` fails the build if the overlay is missing from the finished ISO, so this cannot silently regress. `VOLID_BASE="Cerberus 1.0"` brands the volume ID (otherwise debian-cd labels it `Debian 13 amd64 1`). Builds must run from the repository root, which `make iso` does.
 
 ### Disk layout
 
@@ -164,7 +164,8 @@ Once the installer is stable, add a second stage: Packer boots the ISO unattende
 - Preseeding is **not a security boundary**: anyone who can modify the ISO can run arbitrary commands during install. Sign and verify ISOs.
 - The optional XFCE profile intentionally trades attack surface for convenience. It is off by default; enabling it pulls in Xorg, D-Bus/polkit, audio and desktop libraries, all of which need patching.
 - A known d-i quirk (Debian bug 1141181) means some preseed values are ignored if the debconf question's owner is not what you assumed. When a value is ignored, run `debconf-get-selections --installer` inside the installer and fix the owner (`d-i` vs. package name).
-- `HTTP 404` for `installer-i386/.../SHA256SUMS`: Debian 13 dropped i386 installer images while `simple-cdd` still requests them for amd64 builds. `scripts/build-iso.sh` creates an empty local stub and `simple-cdd.conf` sets `ignore_missing_checksums="true"` to work around this. Warnings about unknown preseed questions on the build host are also expected (`--force-preseed`).
+- `HTTP 404` for `installer-i386/.../SHA256SUMS`: Debian 13 dropped i386 installer images while `simple-cdd` still requests them for amd64 builds. `scripts/build-iso.sh` creates an empty local stub and `simple-cdd.conf` sets `ignore_missing_checksums="true"` to work around this.
+- `error: Cannot find a question for passwd/user-password-crypted` followed by `WARNING preseed file invalid` during the build: a false positive from `debconf-set-selections --checkonly` running on the build host, where d-i templates are not registered. The question is defined in `user-setup-udeb` and works in the installer; `--force-preseed` bypasses the host-side check. The same applies to other `d-i`/`passwd/*` questions.
 - `which_deb: can't find binary file(s) for tasksel-data` / `task-desktop` during the `debian-cd` phase: `update_tasks` needs those packages in the local mirror even when tasksel is disabled. They are listed in `profiles/cerberus.downloads` (download-only, not installed).
 - `cannot stat .../installer-i386/.../debian-cd_info.tar.gz`: `simple-cdd.conf` exports `DISABLE_UEFI_32=1` so `debian-cd` skips 32-bit UEFI boot files, which no longer exist for trixie. The `file:/.../trixie Release is not signed` line from the local mirror is only a warning.
 - `unable to install zstd` during installation: `initramfs-tools-core` recommends `zstd` in trixie, and the installer wants it when installing the kernel. It is now listed in `profiles/cerberus.packages` so it is present in the local mirror.
