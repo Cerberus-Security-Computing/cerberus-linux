@@ -5,6 +5,11 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build images
 
+# Stage pinned security tools from the private CerberusTools repository.
+# GITHUB_TOKEN must have read access; artifacts are baked into the ISO so
+# installed VMs never need credentials.
+sh scripts/fetch-cerberus-tools.sh
+
 # Workaround for Debian 13: no i386 installer images exist, but simple-cdd
 # requests dists/<codename>/main/installer-i386/current/images/SHA256SUMS.
 # An empty local stub plus ignore_missing_checksums avoids the 404.

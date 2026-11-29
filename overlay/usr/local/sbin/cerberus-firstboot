@@ -60,6 +60,15 @@ if [ -x /usr/sbin/lightdm ]; then
   systemctl enable lightdm >/dev/null 2>&1 || true
 fi
 
+# CerberusTools services. Their postinst cannot enable units inside the d-i
+# chroot (/run/systemd/system is absent), so create the wants symlinks here.
+for unit in sshfence.service; do
+  if [ -f "/lib/systemd/system/$unit" ]; then
+    mkdir -p /etc/systemd/system/multi-user.target.wants
+    ln -sf "/lib/systemd/system/$unit" "/etc/systemd/system/multi-user.target.wants/$unit"
+  fi
+done
+
 install -d -m 0750 /var/lib/cerberus
 date -u +%Y-%m-%dT%H:%M:%SZ > /var/lib/cerberus/provisioned
 printf 'Cerberus baseline applied at %s\n' "$(cat /var/lib/cerberus/provisioned)"

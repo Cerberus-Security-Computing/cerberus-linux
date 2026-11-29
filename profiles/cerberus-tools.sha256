@@ -1,0 +1,4 @@
+# SHA256 pins for CerberusTools release artifacts consumed by the ISO build.
+# Format: <sha256>  <filename>
+# Review a new or updated upstream artifact, then add/update its pin via PR.
+40c48e9827e6ecde3d48b4a44098c813b72bcf1c7b11538c2b5b282adf17ac90  sshfence_1.0.0-1_all.deb

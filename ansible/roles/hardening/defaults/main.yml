@@ -11,3 +11,4 @@ cerberus_packages:
   - libpam-pwquality
   - acl
   - zstd
+  - sshfence
