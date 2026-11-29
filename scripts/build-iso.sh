@@ -5,6 +5,12 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build images
 
+# Workaround for Debian 13: no i386 installer images exist, but simple-cdd
+# requests dists/<codename>/main/installer-i386/current/images/SHA256SUMS.
+# An empty local stub plus ignore_missing_checksums avoids the 404.
+mkdir -p tmp/mirror/dists/trixie/main/installer-i386/current/images
+: > tmp/mirror/dists/trixie/main/installer-i386/current/images/SHA256SUMS
+
 extra=""
 if [ "$(id -u)" -eq 0 ]; then
   extra="--force-root"
