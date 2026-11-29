@@ -10,9 +10,13 @@ if [ "$(id -u)" -eq 0 ]; then
   extra="--force-root"
 fi
 
+# --locale/--keyboard cover the questions asked before simple-cdd's
+# default.preseed (and therefore our profile preseed) is loaded.
 exec build-simple-cdd \
   --conf simple-cdd.conf \
   --profiles cerberus \
   --dist trixie \
+  --locale en_US \
+  --keyboard us \
   $extra \
   "$@"
