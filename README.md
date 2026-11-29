@@ -110,18 +110,36 @@ Applied by `overlay/` at install time and re-enforceable via `ansible/`:
 | Firewall | `nftables` installed; ship a default-deny input ruleset before production | CIS 3.x |
 | Services | tasksel disabled, recommends off; XFCE only if you select the optional profile | Minimal attack surface by default; GUI is opt-in |
 | Files | Tight permissions on audit and SSH config; setuid review is a documented step | CIS 6.x file permissions |
-| systemd | `NoNewPrivileges`, `ProtectSystem`, `PrivateTmp`, `LockPersonality` drop-in for sshd | Service-level isolation |
+| systemd | `NoNewPrivileges`, `ProtectSystem`, `PrivateTmp`, `LockPersonality` drop-in for sshd; LightDM drop-in without `ProtectHome`/`NoNewPrivileges` | Service-level isolation |
 
-Two caveats: disabling `install-recommends` can occasionally omit a dependency you expected, and aggressive SSH algorithm restrictions can lock out old clients. Test with the clients you actually use.
+Two caveats: disabling `install-recommends` can occasionally omit a dependency you expected (notably the Xorg video/input drivers — see below), and aggressive SSH algorithm restrictions can lock out old clients. Test with the clients you actually use.
 
 ### Optional XFCE desktop
 
 XFCE is **not** installed by default. `simple-cdd.conf` deliberately leaves `auto_profiles` unset so the installer shows a **Select profiles** menu; `default_profiles="cerberus"` pre-selects the server baseline, so pressing Enter gives you a headless server. Select `cerberus-xfce` with Space to add `xfce4`, `xfce4-terminal`, `xorg`, `lightdm`, and `lightdm-gtk-greeter`.
 
-- `profiles/cerberus-xfce.packages` holds the desktop package list; those packages are included on the ISO but only installed if that profile is selected.
-- `overlay/etc/systemd/system/lightdm.service.d/10-cerberus-hardening.conf` adds `NoNewPrivileges`, `ProtectHome`, `PrivateTmp`, `RestrictNamespaces`, `LockPersonality`, and `SystemCallArchitectures`.
+- `profiles/cerberus-xfce.packages` holds the desktop package list; those packages are included on the ISO but only installed if that profile is selected. It names the Xorg video/input drivers explicitly, because `install-recommends` is disabled and `xserver-xorg-video-all` is only a Recommends of `xserver-xorg`.
+- `overlay/etc/systemd/system/lightdm.service.d/10-cerberus-hardening.conf` adds `PrivateTmp`, `RestrictNamespaces`, `LockPersonality`, and `SystemCallArchitectures`. It deliberately does **not** set `ProtectHome=yes` or `NoNewPrivileges=yes`: LightDM spawns the user session as a child of its unit, so those restrictions would be inherited by XFCE (empty `/home`, no `~/.Xauthority`, broken setuid/PAM helpers) and the session would exit immediately, producing a login loop.
 - `cerberus-firstboot` enables LightDM only when it is actually installed. No autologin is configured.
 - A GUI adds Xorg, D-Bus/polkit, and a much larger package set. Use it only on VMs that need it, and keep the browser/other network-facing desktop apps off hardened servers.
+
+### Troubleshooting: XFCE shows a black screen and returns to the login screen
+
+The credentials are usually fine — the graphical session is crashing. Work from a console (`Ctrl+Alt+F3`) or SSH with the admin key:
+
+```sh
+journalctl -u lightdm -b --no-pager | tail -100
+cat /var/log/lightdm/lightdm.log
+cat /var/log/lightdm/x-0.log 2>/dev/null
+cat ~/.xsession-errors
+ls /usr/share/xsessions/
+df -h
+```
+
+- `no screens found` / `no usable driver` in `x-0.log` → a video driver is missing; install `xserver-xorg-video-all` (and add `nomodeset` to the GRUB kernel line when testing in a VM).
+- Session exits with permission errors on `~/.Xauthority` or `~/.config` → check `ProtectHome` in the LightDM drop-in and fix ownership with `sudo chown -R cerberusadmin:cerberusadmin /home/cerberusadmin`.
+- No sessions listed in `/usr/share/xsessions/` → install `xfce4-session`.
+- Confirm console login with `cerberusadmin` first; if that fails, the password hash in `profiles/cerberus.preseed` was changed from the lab default.
 
 ## Phase 3 — update and patching story
 
@@ -151,7 +169,7 @@ Once the installer is stable, add a second stage: Packer boots the ISO unattende
 
 - [ ] Boot the ISO in QEMU with no interaction; confirm it reaches a login prompt.
 - [ ] SSH in with your key; confirm password auth and root login are refused.
-- [ ] If you selected `cerberus-xfce`, confirm LightDM starts and no autologin is enabled (`systemctl status lightdm`, `/etc/lightdm/lightdm.conf`).
+- [ ] If you selected `cerberus-xfce`, confirm LightDM starts, no autologin is enabled (`systemctl status lightdm`, `/etc/lightdm/lightdm.conf`), and a GUI login reaches the XFCE desktop without returning to the greeter.
 - [ ] `sysctl --system` shows no errors; `aa-status` reports AppArmor active.
 - [ ] `systemctl is-enabled auditd unattended-upgrades apt-daily-upgrade.timer`.
 - [ ] `journalctl -b` shows no hardening-related unit failures.
@@ -169,6 +187,7 @@ Once the installer is stable, add a second stage: Packer boots the ISO unattende
 - `which_deb: can't find binary file(s) for tasksel-data` / `task-desktop` during the `debian-cd` phase: `update_tasks` needs those packages in the local mirror even when tasksel is disabled. They are listed in `profiles/cerberus.downloads` (download-only, not installed).
 - `cannot stat .../installer-i386/.../debian-cd_info.tar.gz`: `simple-cdd.conf` exports `DISABLE_UEFI_32=1` so `debian-cd` skips 32-bit UEFI boot files, which no longer exist for trixie. The `file:/.../trixie Release is not signed` line from the local mirror is only a warning.
 - `unable to install zstd` during installation: `initramfs-tools-core` recommends `zstd` in trixie, and the installer wants it when installing the kernel. It is now listed in `profiles/cerberus.packages` so it is present in the local mirror.
+- XFCE login loop (black screen, back to greeter): caused either by Xorg having no video driver because `xserver-xorg-video-all` is only a Recommends dropped by `install-recommends false`, or by `ProtectHome=yes`/`NoNewPrivileges=yes` on the LightDM unit being inherited by the spawned user session. Both are addressed in `profiles/cerberus-xfce.packages` and the LightDM hardening drop-in.
 - Full-disk encryption protects data at rest but breaks unattended boots; decide deliberately.
 - `overlay/etc/sudo` group membership is granted in `cerberus-firstboot` — change the admin username consistently in the preseed, firstboot script, and Ansible defaults.
 - Replace `repo.example.invalid` and the placeholder key before building. Never commit private signing keys.
