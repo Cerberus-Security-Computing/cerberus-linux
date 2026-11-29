@@ -26,7 +26,8 @@ d-i passwd/make-user boolean true
 d-i passwd/user-fullname string Cerberus Administrator
 d-i passwd/username string cerberusadmin
 # Generate with: mkpasswd -m sha-512   (or: openssl passwd -6)
-d-i passwd/user-password-crypted password CHANGE_ME
+# WARNING: weak lab password "admin" — change before any real deployment.
+d-i passwd/user-password-crypted password $6$ul031bqIMGTDWMLf$ihnI1NpvN/ctRdEJyNRWO6bUy22RxMdtwN2zQrrlnuryfiuv0jiDESTKh6RCTrUbgDv6CyDS36rIWJbxulDZv0
 d-i user-setup/allow-password-weak boolean false
 d-i user-setup/encrypt-home boolean false
 
