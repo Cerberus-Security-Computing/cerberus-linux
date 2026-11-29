@@ -9,3 +9,6 @@ needrestart
 nftables
 libpam-pwquality
 acl
+# trixie's initramfs-tools-core recommends zstd; the installer tries to
+# install it with the kernel, so keep it in the minimal mirror.
+zstd
