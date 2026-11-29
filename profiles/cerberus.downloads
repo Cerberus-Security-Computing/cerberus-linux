@@ -1,2 +1,6 @@
-# Packages copied to the ISO but not installed by default.
-# Use this for optional Cerberus tooling, e.g. a locally built agent .deb.
+# Packages copied to the ISO/mirror but not installed by default.
+# debian-cd needs these to generate its task metadata, even though the
+# Cerberus profile disables tasksel during installation.
+tasksel
+tasksel-data
+task-desktop

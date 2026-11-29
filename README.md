@@ -153,6 +153,7 @@ Once the installer is stable, add a second stage: Packer boots the ISO unattende
 - Preseeding is **not a security boundary**: anyone who can modify the ISO can run arbitrary commands during install. Sign and verify ISOs.
 - A known d-i quirk (Debian bug 1141181) means some preseed values are ignored if the debconf question's owner is not what you assumed. When a value is ignored, run `debconf-get-selections --installer` inside the installer and fix the owner (`d-i` vs. package name).
 - `HTTP 404` for `installer-i386/.../SHA256SUMS`: Debian 13 dropped i386 installer images while `simple-cdd` still requests them for amd64 builds. `scripts/build-iso.sh` creates an empty local stub and `simple-cdd.conf` sets `ignore_missing_checksums="true"` to work around this. Warnings about unknown preseed questions on the build host are also expected (`--force-preseed`).
+- `which_deb: can't find binary file(s) for tasksel-data` / `task-desktop` during the `debian-cd` phase: `update_tasks` needs those packages in the local mirror even when tasksel is disabled. They are listed in `profiles/cerberus.downloads` (download-only, not installed).
 - Full-disk encryption protects data at rest but breaks unattended boots; decide deliberately.
 - `overlay/etc/sudo` group membership is granted in `cerberus-firstboot` — change the admin username consistently in the preseed, firstboot script, and Ansible defaults.
 - Replace `repo.example.invalid` and the placeholder key before building. Never commit private signing keys.
