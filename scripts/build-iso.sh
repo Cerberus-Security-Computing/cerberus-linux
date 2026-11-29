@@ -18,5 +18,6 @@ exec build-simple-cdd \
   --dist trixie \
   --locale en_US \
   --keyboard us \
+  --force-preseed \
   $extra \
   "$@"
