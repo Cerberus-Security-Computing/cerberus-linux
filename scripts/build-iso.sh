@@ -34,3 +34,13 @@ for iso in images/*.iso; do
   [ -e "$iso" ] || continue
   [ "$iso" = "images/cerberus-1.0-amd64.iso" ] || mv -f "$iso" images/cerberus-1.0-amd64.iso
 done
+
+# Fail the build if the hardening overlay did not reach the media: without it
+# the preseed late_command silently produces an unhardened system.
+ISO="images/cerberus-1.0-amd64.iso"
+[ -f "$ISO" ] || { echo "no ISO produced at ${ISO}" >&2; exit 1; }
+if ! isoinfo -f -i "$ISO" 2>/dev/null | grep -qi '^/SIMPLE_C/OVERLAY/'; then
+  echo "ERROR: configuration overlay missing from ${ISO}; hardening would not be applied" >&2
+  exit 1
+fi
+echo "Cerberus: verified configuration overlay is present on the ISO"
