@@ -18,7 +18,7 @@ fi
 
 # --locale/--keyboard cover the questions asked before simple-cdd's
 # default.preseed (and therefore our profile preseed) is loaded.
-exec build-simple-cdd \
+build-simple-cdd \
   --conf simple-cdd.conf \
   --profiles cerberus \
   --dist trixie \
@@ -27,3 +27,9 @@ exec build-simple-cdd \
   --force-preseed \
   $extra \
   "$@"
+
+# simple-cdd uses a generic filename; give the finished artifact the Cerberus name.
+for iso in images/*.iso; do
+  [ -e "$iso" ] || continue
+  [ "$iso" = "images/cerberus-1.0-amd64.iso" ] || mv -f "$iso" images/cerberus-1.0-amd64.iso
+done
