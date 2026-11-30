@@ -1,0 +1,27 @@
+{
+  // System-wide fastfetch configuration for Cerberus.
+  // Installed by the optional cerberus-fastfetch installer profile.
+  // Text logos are not rescaled by fastfetch, so the shipped logo is a
+  // 37x32-character reduction of overlay/usr/share/cerberus/fastfetch/logo-full.txt
+  // that fits an 80-column terminal. Point "source" at logo-full.txt on wide
+  // terminals (the full art is 90x64 characters).
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/cerberus/fastfetch/logo.txt",
+    "padding": { "top": 0, "left": 0, "right": 2 }
+  },
+  "display": {
+    "separator": "  "
+  },
+  "modules": [
+    "title",
+    "os",
+    "host",
+    "kernel",
+    "uptime",
+    "packages",
+    "shell",
+    "cpu",
+    "memory"
+  ]
+}

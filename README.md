@@ -72,7 +72,7 @@ You also need:
    - Export `GITHUB_TOKEN` with read access to `Cerberus-Security-Computing/CerberusTools` (see "CerberusTools security packages").
 2. Build: `make iso`
 3. Test in QEMU (see below) before touching a real hypervisor.
-4. At the installer's **Select profiles** menu, press Enter for the hardened server-only baseline, or select `cerberus-xfce` with Space to also install XFCE + Xorg + LightDM.
+4. At the installer's **Select profiles** menu, press Enter for the hardened server-only baseline, then add optional components with Space: `cerberus-xfce` (XFCE + Xorg + LightDM) and/or `cerberus-fastfetch` (branded system summary).
 5. Boot the VM, log in with `cerberusadmin` (console password you set, or SSH key), and run the checks in "Verification".
 6. Sign and publish: `make release ISO="$(ls images/*.iso | head -n1)"` (the build renames it to `images/cerberus-1.0-amd64.iso`).
 
@@ -104,6 +104,7 @@ ssh -p 2222 cerberusadmin@localhost
 | `simple-cdd.conf` | Mirror URLs, profile selection, boot timeout, ISO label, overlay injection hook |
 | `profiles/cerberus.preseed` | All d-i answers: locale, network, disk, users, packages, `late_command` |
 | `profiles/cerberus.packages` | Extra packages installed at install time |
+| `profiles/cerberus-*.packages` | Optional profiles (XFCE desktop, fastfetch summary) selected in the installer |
 | `profiles/cerberus.downloads` | Custom packages copied to the ISO but not necessarily installed |
 | `profiles/cerberus.postinst` | Small hook that runs inside the installed system |
 | `overlay/` | Configuration files copied into the target by `late_command` |
@@ -159,7 +160,7 @@ Applied by `overlay/` at install time and re-enforceable via `ansible/`:
 | Modules | Blacklist FireWire/Thunderbolt/USB storage; disable rare protocols (`dccp`, `sctp`, `rds`, …) | CIS 3.x unused filesystems/modules |
 | MAC | AppArmor enabled via GRUB cmdline | CIS 1.x / mandatory access control |
 | Firewall | `nftables` installed; ship a default-deny input ruleset before production | CIS 3.x |
-| Services | tasksel disabled, recommends off; XFCE only if you select the optional profile | Minimal attack surface by default; GUI is opt-in |
+| Services | tasksel disabled, recommends off; XFCE and fastfetch only if you select the optional profiles | Minimal attack surface by default; GUI and summary are opt-in |
 | Files | Tight permissions on audit and SSH config; setuid review is a documented step | CIS 6.x file permissions |
 | systemd | `NoNewPrivileges`, `ProtectSystem`, `PrivateTmp`, `LockPersonality` drop-in for sshd; LightDM drop-in without `ProtectHome`/`NoNewPrivileges` | Service-level isolation |
 
@@ -191,6 +192,16 @@ df -h
 - Session exits with permission errors on `~/.Xauthority` or `~/.config` → check `ProtectHome` in the LightDM drop-in and fix ownership with `sudo chown -R cerberusadmin:cerberusadmin /home/cerberusadmin`.
 - No sessions listed in `/usr/share/xsessions/` → install `xfce4-session`.
 - Confirm console login with `cerberusadmin` first; if that fails, the password hash in `profiles/cerberus.preseed` was changed from the lab default.
+
+### Optional fastfetch system summary
+
+`fastfetch` is **not** installed by default. Select `cerberus-fastfetch` with Space in the **Select profiles** menu to add it; pressing Enter alone still gives you the headless server baseline.
+
+- `profiles/cerberus-fastfetch.packages` contains just `fastfetch` (2.40 in trixie), so the package is on the ISO but only installed when the profile is selected.
+- `overlay/etc/fastfetch/config.jsonc` becomes `/etc/fastfetch/config.jsonc` and shows the host, kernel, uptime, package count, shell, CPU, and memory next to the Cerberus logo.
+- `overlay/usr/share/cerberus/fastfetch/logo.txt` is a 37×32-character reduction of the supplied 90×64 artwork; the original is kept in `logo-full.txt`. fastfetch does not rescale text logos, so the compact copy is what keeps the output readable in an 80-column terminal. On a wide terminal, point `"logo".source` at `logo-full.txt` instead.
+- The configuration and both logo files are copied by `overlay/` even when the profile is not selected. They are inert without the `fastfetch` binary and mean a later `apt install fastfetch` is branded immediately.
+- A user's own `~/.config/fastfetch/config.jsonc` takes precedence over the system-wide file.
 
 ## Phase 3 — update and patching story
 

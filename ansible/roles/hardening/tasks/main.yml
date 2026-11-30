@@ -21,6 +21,16 @@
     - etc/issue
     - etc/motd
 
+- name: Install Cerberus fastfetch summary (used when the fastfetch package is present)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/{{ item }}"
+    dest: "/{{ item }}"
+    mode: "0644"
+  loop:
+    - etc/fastfetch/config.jsonc
+    - usr/share/cerberus/fastfetch/logo.txt
+    - usr/share/cerberus/fastfetch/logo-full.txt
+
 - name: Install hardened sysctl settings
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../overlay/etc/sysctl.d/99-cerberus.conf"
