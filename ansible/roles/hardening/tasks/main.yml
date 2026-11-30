@@ -6,6 +6,21 @@
     state: present
     update_cache: true
 
+- name: Install Cerberus release identity
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/usr/lib/os-release"
+    dest: /usr/lib/os-release
+    mode: "0644"
+
+- name: Install Cerberus login banner and MOTD
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../overlay/{{ item }}"
+    dest: "/{{ item }}"
+    mode: "0644"
+  loop:
+    - etc/issue
+    - etc/motd
+
 - name: Install hardened sysctl settings
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../overlay/etc/sysctl.d/99-cerberus.conf"

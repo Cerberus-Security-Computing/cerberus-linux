@@ -1,5 +1,5 @@
 Types: deb
-URIs: https://repo.example.invalid/debian
+URIs: https://repo.example.invalid/cerberus
 Suites: trixie
 Components: main
 Signed-By: /usr/share/keyrings/cerberus-archive-keyring.gpg.asc
