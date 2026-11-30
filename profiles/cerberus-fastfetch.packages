@@ -1,0 +1,4 @@
+# Optional fastfetch profile.
+# Selected from the simple-cdd profile menu during installation.
+# Adds the branded system summary; the logo and configuration ship in overlay/.
+fastfetch

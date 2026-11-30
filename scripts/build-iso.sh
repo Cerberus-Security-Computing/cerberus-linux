@@ -24,7 +24,8 @@ fi
 # --locale/--keyboard cover the questions asked before simple-cdd's
 # default.preseed (and therefore our profile preseed) is loaded.
 # Do NOT pass --profiles here: command-line values override simple-cdd.conf,
-# which would drop the optional cerberus-xfce profile from the ISO.
+# which would drop the optional profiles (cerberus-xfce, cerberus-fastfetch)
+# from the ISO.
 build-simple-cdd \
   --conf simple-cdd.conf \
   --dist trixie \
