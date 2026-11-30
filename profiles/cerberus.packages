@@ -12,3 +12,7 @@ acl
 # trixie's initramfs-tools-core recommends zstd; the installer tries to
 # install it with the kernel, so keep it in the minimal mirror.
 zstd
+
+# Security tools from CerberusTools, fetched and pinned at build time.
+# Add each new CerberusTools package here to install it automatically.
+sshfence

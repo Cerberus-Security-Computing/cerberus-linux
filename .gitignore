@@ -2,6 +2,7 @@ build/
 images/
 tmp/
 reports/
+local-packages/
 *.iso
 *.img
 *.qcow2

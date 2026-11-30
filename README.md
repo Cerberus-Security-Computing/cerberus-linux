@@ -52,6 +52,7 @@ You also need:
    - `overlay/etc/cerberus/authorized_keys` — replace the placeholder SSH public key.
    - `overlay/etc/apt/sources.list.d/cerberus.sources` — set your repo URL and key path, replace the placeholder keyring in `overlay/usr/share/keyrings/`, then change `Enabled: no` to `yes`. Leaving it disabled until the key is real avoids breaking `apt update` on first boot.
    - `simple-cdd.conf` — set `DISKINFO_DISTRO` / product name.
+   - Export `GITHUB_TOKEN` with read access to `Cerberus-Security-Computing/CerberusTools` (see "CerberusTools security packages").
 2. Build: `make iso`
 3. Test in QEMU (see below) before touching a real hypervisor.
 4. At the installer's **Select profiles** menu, press Enter for the hardened server-only baseline, or select `cerberus-xfce` with Space to also install XFCE + Xorg + LightDM.
@@ -91,6 +92,39 @@ ssh -p 2222 cerberusadmin@localhost
 | `overlay/` | Configuration files copied into the target by `late_command` |
 
 `simple-cdd`'s `all_extras` only copies individual files into a flat directory, so it cannot place a directory tree. `scripts/install-overlay-hook.sh` is registered as debian-cd's `DISC_START_HOOK` and copies `overlay/` to `/simple-cdd/overlay` on the media. The preseed's `late_command` copies that tree into `/target` and runs `cerberus-firstboot`. `scripts/build-iso.sh` fails the build if the overlay is missing from the finished ISO, so this cannot silently regress. `VOLID_BASE="Cerberus 1.0"` brands the volume ID (otherwise debian-cd labels it `Debian 13 amd64 1`). Builds must run from the repository root, which `make iso` does.
+
+### CerberusTools security packages
+
+Security tools live in the private GitHub repo
+`Cerberus-Security-Computing/CerberusTools`, each as a release `.deb` under
+`packages/<name>/dist/`. `scripts/fetch-cerberus-tools.sh` runs at the start of
+every build and:
+
+1. discovers all `packages/*/dist/*.deb` artifacts on the configured ref,
+2. downloads them with `GITHUB_TOKEN` (never baked into the VM), and
+3. verifies each one against `profiles/cerberus-tools.sha256`.
+
+An unpinned, changed, or missing artifact **fails the build**. To adopt a new
+or updated tool, review the artifact and update the pin file via PR, then add
+the package name to `profiles/cerberus.packages` so it installs automatically.
+
+```sh
+export GITHUB_TOKEN="$(gh auth token)"   # or a token with repo read access
+# optional overrides:
+export CERBERUSTOOLS_REPO="Cerberus-Security-Computing/CerberusTools"
+export CERBERUSTOOLS_REF="main"
+make iso
+```
+
+Fetched artifacts are staged in the gitignored `local-packages/` directory and
+injected into the installer mirror via `local_packages` in `simple-cdd.conf`,
+so installation works offline. Currently included: **sshfence 1.0.0-1**
+(SSH brute-force blocker). Its Cerberus config switches it to the **nftables**
+backend, because the baseline installs nftables but not iptables. Note that
+reloading `nftables.service` flushes all rulesets, including sshfence's table;
+sshfence restores its ban sets when its own service restarts. The conffile at
+`/etc/sshfence/config.toml` is intentionally locally modified and may prompt
+on future package upgrades.
 
 ### Disk layout
 

@@ -1,0 +1,29 @@
+# Cerberus-managed sshfence configuration.
+# This replaces the package's shipped conffile at install time so bans use the
+# nftables backend already present in the Cerberus baseline (iptables is not
+# installed). dpkg will report this conffile as locally modified by design.
+
+# --- Detection ---------------------------------------------------------
+log_source = "auto"
+log_file = "/var/log/auth.log"
+journald_unit = "ssh.service"
+
+# --- Thresholds ---------------------------------------------------------
+max_attempts = 5
+find_time = 600
+ban_time = 3600
+recidive_factor = 2.0
+max_ban_time = 86400
+
+# Always whitelist loopback. Add management networks here if needed.
+whitelist = ["127.0.0.1", "::1"]
+
+# --- Firewall -----------------------------------------------------------
+firewall_backend = "nftables"
+port = 22
+
+# --- Runtime ------------------------------------------------------------
+db_path = "/var/lib/sshfence/sshfence.db"
+poll_interval = 1.0
+log_level = "INFO"
+dry_run = false
