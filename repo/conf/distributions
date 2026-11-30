@@ -4,5 +4,5 @@ Suite: trixie
 Codename: trixie
 Architectures: amd64 source
 Components: main
-Description: Cerberus hardened server packages for Debian trixie
+Description: Cerberus hardened server packages (trixie base)
 SignWith: REPLACE_WITH_REPO_SIGNING_KEY_ID

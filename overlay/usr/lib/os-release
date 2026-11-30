@@ -1,0 +1,13 @@
+# Cerberus release identity. VERSION_CODENAME and ID_LIKE are kept compatible
+# with the upstream package base so apt and unattended-upgrades keep working;
+# the user-visible name is Cerberus.
+PRETTY_NAME="Cerberus 1.0"
+NAME="Cerberus"
+VERSION="1.0"
+VERSION_ID="1.0"
+VERSION_CODENAME=trixie
+ID=cerberus
+ID_LIKE=debian
+HOME_URL="https://github.com/Cerberus-Security-Computing/cerberus-linux"
+SUPPORT_URL="https://github.com/Cerberus-Security-Computing/cerberus-linux/issues"
+BUG_REPORT_URL="https://github.com/Cerberus-Security-Computing/cerberus-linux/issues"

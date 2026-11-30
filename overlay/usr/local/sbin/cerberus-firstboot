@@ -1,6 +1,6 @@
 #!/bin/sh
 # Cerberus firstboot baseline. Run by preseed late_command inside /target.
-# Uses only tools present in a freshly installed Debian base system.
+# Uses only tools present in a freshly installed Cerberus base system.
 set -eu
 
 [ -e /var/lib/cerberus/provisioned ] && exit 0
